@@ -19,13 +19,13 @@ class _AddProductTabState extends State<AddProductTab> {
   final _stockController = TextEditingController();
   final _customCategoryController = TextEditingController();
   final _descriptionController = TextEditingController();
-  final _featuresController = TextEditingController(); // NEW: Features Controller
+  final _featuresController = TextEditingController();
 
-  // Store multiple images up to a max of 5
   List<Map<String, dynamic>> _selectedImages = [];
   bool _isUploading = false;
 
-  final List<String> _categories = [
+  // The base static categories
+  final List<String> _staticCategories = [
     'Electronics',
     'Mobiles & Accessories',
     'Fashion & Apparel',
@@ -37,7 +37,6 @@ class _AddProductTabState extends State<AddProductTab> {
     'Groceries',
     'Toys & Baby Products',
     'Automotive',
-    'Other / Custom',
   ];
 
   String? _selectedCategory;
@@ -45,7 +44,7 @@ class _AddProductTabState extends State<AddProductTab> {
   @override
   void initState() {
     super.initState();
-    _selectedCategory = _categories.first;
+    _selectedCategory = _staticCategories.first;
   }
 
   @override
@@ -55,7 +54,7 @@ class _AddProductTabState extends State<AddProductTab> {
     _stockController.dispose();
     _customCategoryController.dispose();
     _descriptionController.dispose();
-    _featuresController.dispose(); // NEW: Dispose Features Controller
+    _featuresController.dispose();
     super.dispose();
   }
 
@@ -69,7 +68,6 @@ class _AddProductTabState extends State<AddProductTab> {
 
     try {
       final ImagePicker picker = ImagePicker();
-      // Allow multi-selection
       final List<XFile> files = await picker.pickMultiImage();
 
       if (files.isEmpty) return;
@@ -77,9 +75,7 @@ class _AddProductTabState extends State<AddProductTab> {
       int addedCount = 0;
 
       for (var file in files) {
-        if (_selectedImages.length >= 5) {
-          break; // Enforce the max 5 limit
-        }
+        if (_selectedImages.length >= 5) break;
 
         final Uint8List bytes = await file.readAsBytes();
 
@@ -119,7 +115,7 @@ class _AddProductTabState extends State<AddProductTab> {
         _stockController.text.trim().isEmpty ||
         finalCategory.isEmpty ||
         _descriptionController.text.trim().isEmpty ||
-        _featuresController.text.trim().isEmpty || // NEW: Validate Features
+        _featuresController.text.trim().isEmpty ||
         _selectedImages.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -136,7 +132,6 @@ class _AddProductTabState extends State<AddProductTab> {
       final double price = double.tryParse(_priceController.text.trim()) ?? 0.0;
       final int stock = int.tryParse(_stockController.text.trim()) ?? 0;
 
-      // 1. Upload all images to Firebase Storage in parallel
       List<Future<String>> uploadTasks = [];
 
       for (int i = 0; i < _selectedImages.length; i++) {
@@ -154,7 +149,6 @@ class _AddProductTabState extends State<AddProductTab> {
         );
       }
 
-      // Wait for all uploads to complete
       final List<String> downloadUrls = await Future.wait(uploadTasks).timeout(
         const Duration(seconds: 60),
         onTimeout: () {
@@ -162,7 +156,6 @@ class _AddProductTabState extends State<AddProductTab> {
         },
       );
 
-      // 2. Save document to Firestore
       await FirebaseFirestore.instance.collection('products').add({
         'title': _titleController.text.trim(),
         'name': _titleController.text.trim(),
@@ -172,8 +165,8 @@ class _AddProductTabState extends State<AddProductTab> {
         'imageUrl': downloadUrls.first,
         'imageUrls': downloadUrls,
         'createdAt': FieldValue.serverTimestamp(),
-        'description': _descriptionController.text.trim(), // Used for Overview tab
-        'features': _featuresController.text.trim(), // NEW: Used for Features tab
+        'description': _descriptionController.text.trim(),
+        'features': _featuresController.text.trim(),
       }).timeout(
         const Duration(seconds: 15),
         onTimeout: () {
@@ -187,11 +180,11 @@ class _AddProductTabState extends State<AddProductTab> {
       _stockController.clear();
       _customCategoryController.clear();
       _descriptionController.clear();
-      _featuresController.clear(); // NEW: Clear Features input
+      _featuresController.clear();
 
       setState(() {
         _selectedImages.clear();
-        _selectedCategory = _categories.first;
+        _selectedCategory = _staticCategories.first; // Reset dropdown
       });
 
       if (mounted) {
@@ -270,25 +263,55 @@ class _AddProductTabState extends State<AddProductTab> {
           ),
           const SizedBox(height: 12),
 
-          // Category Dropdown
-          DropdownButtonFormField<String>(
-            value: _selectedCategory,
-            decoration: const InputDecoration(
-              labelText: 'Select Category',
-              border: OutlineInputBorder(),
-              contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 16),
-            ),
-            icon: const Icon(Icons.arrow_drop_down),
-            items: _categories.map((String category) {
-              return DropdownMenuItem<String>(
-                value: category,
-                child: Text(category),
+          // DYNAMIC Category Dropdown (Combines Static + Firestore)
+          StreamBuilder<QuerySnapshot>(
+            stream: FirebaseFirestore.instance.collection('categories').orderBy('name').snapshots(),
+            builder: (context, snapshot) {
+              // Start with the static list
+              List<String> combinedCategories = List.from(_staticCategories);
+
+              // Add dynamic categories from Firestore
+              if (snapshot.hasData) {
+                for (var doc in snapshot.data!.docs) {
+                  final String catName = (doc.data() as Map<String, dynamic>)['name'].toString();
+                  // Prevent duplicates if admin added a category that matches a static one
+                  if (!combinedCategories.contains(catName)) {
+                    combinedCategories.add(catName);
+                  }
+                }
+              }
+
+              // Always append the "Other / Custom" option at the bottom
+              if (!combinedCategories.contains('Other / Custom')) {
+                combinedCategories.add('Other / Custom');
+              }
+
+              // Ensure the currently selected category is valid within the combined list
+              String? currentDropdownValue = _selectedCategory;
+              if (currentDropdownValue != null && !combinedCategories.contains(currentDropdownValue)) {
+                currentDropdownValue = null;
+              }
+
+              return DropdownButtonFormField<String>(
+                value: currentDropdownValue,
+                decoration: const InputDecoration(
+                  labelText: 'Select Category',
+                  border: OutlineInputBorder(),
+                  contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 16),
+                ),
+                icon: const Icon(Icons.arrow_drop_down),
+                items: combinedCategories.map((String category) {
+                  return DropdownMenuItem<String>(
+                    value: category,
+                    child: Text(category),
+                  );
+                }).toList(),
+                onChanged: (String? newValue) {
+                  setState(() {
+                    _selectedCategory = newValue;
+                  });
+                },
               );
-            }).toList(),
-            onChanged: (String? newValue) {
-              setState(() {
-                _selectedCategory = newValue;
-              });
             },
           ),
 
@@ -304,7 +327,7 @@ class _AddProductTabState extends State<AddProductTab> {
           ],
           const SizedBox(height: 16),
 
-          // Local Image Picker & Preview Container (Supports up to 5)
+          // Local Image Picker & Preview Container
           Container(
             width: double.infinity,
             padding: const EdgeInsets.all(16),
@@ -404,7 +427,7 @@ class _AddProductTabState extends State<AddProductTab> {
           ),
           const SizedBox(height: 16),
 
-          // NEW: Feature Description (Features)
+          // Feature Description (Features)
           TextField(
             controller: _featuresController,
             maxLines: 4,

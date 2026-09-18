@@ -5,8 +5,9 @@ import 'admin_login_screen.dart';
 // Import the separated tabs
 import 'admin_tabs/dashboard_tab.dart';
 import 'admin_tabs/orders_management_tab.dart';
-import 'admin_tabs/all_products_tab.dart'; // NEW IMPORT
+import 'admin_tabs/all_products_tab.dart';
 import 'admin_tabs/add_product_tab.dart';
+import 'admin_tabs/categories_tab.dart'; // NEW IMPORT
 import 'admin_tabs/users_directory_tab.dart';
 import 'admin_tabs/feedback_support_tab.dart';
 
@@ -35,10 +36,11 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     switch (_selectedTabIndex) {
       case 0: return const DashboardTab();
       case 1: return const OrdersManagementTab();
-      case 2: return const AllProductsTab(); // All Products Catalog View
+      case 2: return const AllProductsTab();
       case 3: return const AddProductTab();
-      case 4: return const UsersDirectoryTab();
-      case 5: return const FeedbackSupportTab();
+      case 4: return const CategoriesTab(); // NEW: Categories Tab
+      case 5: return const UsersDirectoryTab();
+      case 6: return const FeedbackSupportTab();
       default: return const DashboardTab();
     }
   }
@@ -81,7 +83,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               selected: _selectedTabIndex == 1,
               onTap: () => _selectMenu(1, 'Manage Orders'),
             ),
-            // NEW LIST TILE: ALL PRODUCTS
             ListTile(
               leading: Icon(Icons.inventory_2_outlined, color: _selectedTabIndex == 2 ? brandColor : Colors.grey),
               title: Text('All Products', style: TextStyle(fontWeight: _selectedTabIndex == 2 ? FontWeight.bold : FontWeight.normal)),
@@ -94,17 +95,24 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               selected: _selectedTabIndex == 3,
               onTap: () => _selectMenu(3, 'Add New Product'),
             ),
+            // NEW LIST TILE: CATEGORIES
             ListTile(
-              leading: Icon(Icons.people, color: _selectedTabIndex == 4 ? brandColor : Colors.grey),
-              title: Text('Users Directory', style: TextStyle(fontWeight: _selectedTabIndex == 4 ? FontWeight.bold : FontWeight.normal)),
+              leading: Icon(Icons.category, color: _selectedTabIndex == 4 ? brandColor : Colors.grey),
+              title: Text('Categories', style: TextStyle(fontWeight: _selectedTabIndex == 4 ? FontWeight.bold : FontWeight.normal)),
               selected: _selectedTabIndex == 4,
-              onTap: () => _selectMenu(4, 'Registered Users'),
+              onTap: () => _selectMenu(4, 'Manage Categories'),
             ),
             ListTile(
-              leading: Icon(Icons.forum, color: _selectedTabIndex == 5 ? brandColor : Colors.grey),
-              title: Text('Feedback & Support', style: TextStyle(fontWeight: _selectedTabIndex == 5 ? FontWeight.bold : FontWeight.normal)),
+              leading: Icon(Icons.people, color: _selectedTabIndex == 5 ? brandColor : Colors.grey),
+              title: Text('Users Directory', style: TextStyle(fontWeight: _selectedTabIndex == 5 ? FontWeight.bold : FontWeight.normal)),
               selected: _selectedTabIndex == 5,
-              onTap: () => _selectMenu(5, 'Feedback & Support'),
+              onTap: () => _selectMenu(5, 'Registered Users'),
+            ),
+            ListTile(
+              leading: Icon(Icons.forum, color: _selectedTabIndex == 6 ? brandColor : Colors.grey),
+              title: Text('Feedback & Support', style: TextStyle(fontWeight: _selectedTabIndex == 6 ? FontWeight.bold : FontWeight.normal)),
+              selected: _selectedTabIndex == 6,
+              onTap: () => _selectMenu(6, 'Feedback & Support'),
             ),
             const Divider(),
             ListTile(
